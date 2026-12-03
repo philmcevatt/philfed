@@ -16,7 +16,7 @@ PHILFED_VERSION="0.7.1"
 ############################################################
 # TOGGLES
 ############################################################
-INSTALL_NVIDIA=false
+INSTALL_NVIDIA=true
 # Nvidia Drivers for current kernel, protected against new kernal added mid script
 INSTALL_BRAVE_ORIGIN=true 
 # Installs stripped down Brave-Origin browser
@@ -24,17 +24,17 @@ INSTALL_PROTONVPN=true
 # Free version of Proton VPN if you want a VPN
 INSTALL_VIRT=true
 # Virt Manager software for guest and or host.
-FIX_GAMES_PERMISSIONS=false
+FIX_GAMES_PERMISSIONS=true
 # Gives user ownership permissions for /mnt/games partition / drive
-FIX_QVO_PERMISSIONS=false
+FIX_QVO_PERMISSIONS=true
 # Gives user ownership permissions for /mnt/qvo partition / drive
 LABEL_BTRFS=true
 # Labels btrfs partitions as this isnt always set in Fedora Everything installer
-INSTALL_MAXWELL_FIX=false
+INSTALL_MAXWELL_FIX=true
 # Adds fix for Audexe Maxwell dongle issues when dual booting Linux and Windows
-INSTALL_OPENRAZER=false
+INSTALL_OPENRAZER=true
 # Installs and enables Openrazer and Polychromatic for Razer peripherals.
-INSTALL_ASUSCTL=false
+INSTALL_ASUSCTL=true
 # Installs and enables Asusctl and Rog Control Centre for Asus laptops.
 
 ############################################################
@@ -507,7 +507,6 @@ dnf -y install \
   goverlay \
   mangohud \
   protontricks \
-  winetricks \
   vulkan-loader \
   kernel-modules-extra
 complete_section "Gaming Extras"
