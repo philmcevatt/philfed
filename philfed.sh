@@ -436,7 +436,7 @@ fi
 ############################################################
 if [[ "${INSTALL_PROTONVPN}" == "true" ]]; then
   section "Proton VPN"
-  PROTONVPN_RPM="protonvpn-stable-release-1.0.4-1.noarch.rpm"
+  PROTONVPN_RPM="protonvpn-stable-release-1.0.5-1.noarch.rpm"
   PROTONVPN_URL="https://repo.protonvpn.com/fedora-${FEDORA_VERSION}-stable/protonvpn-stable-release/${PROTONVPN_RPM}"
   PROTONVPN_TMP="/tmp/${PROTONVPN_RPM}"
 
