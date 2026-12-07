@@ -824,7 +824,7 @@ set_btrfs_label() {
 }
 if [[ "${LABEL_BTRFS}" == "true" ]]; then
   section "Check Btrfs labels"
-  set_btrfs_label / root || true
+  set_btrfs_label / fedora || true
   set_btrfs_label /home home || true
   set_btrfs_label /mnt/games games || true
   set_btrfs_label /mnt/qvo qvo || true
