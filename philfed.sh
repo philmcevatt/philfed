@@ -22,7 +22,7 @@ INSTALL_BRAVE_ORIGIN=true
 # Installs stripped down Brave-Origin browser
 INSTALL_PROTONVPN=true
 # Free version of Proton VPN if you want a VPN
-INSTALL_VIRT=true
+INSTALL_VIRT=false
 # Virt Manager software for guest and or host.
 FIX_GAMES_PERMISSIONS=true
 # Gives user ownership permissions for /mnt/games partition / drive
@@ -53,7 +53,7 @@ if [[ -z "${TARGET_USER}" || "${TARGET_USER}" == "root" ]]; then
   echo "Could not detect the normal user account."
   echo "Do not run this from a root shell or with su."
   echo "Run it from your normal account with:"
-  echo "  sudo ./philfed.sh"
+  echo "  sudo ./philfed.sh"systemctl list-units --all 'libvirtd*' 'virt*d*'
   exit 1
 fi
 if ! id "${TARGET_USER}" &>/dev/null; then
@@ -581,25 +581,25 @@ fi
 # running as a VM guest.
 ############################################################
 
-section "VM guest detection"
+# section "VM guest detection"
 
-VIRT_TYPE="$(systemd-detect-virt || true)"
+# VIRT_TYPE="$(systemd-detect-virt || true)"
 
-if [[ "${VIRT_TYPE}" != "none" ]]; then
-  echo "Detected VM guest environment: ${VIRT_TYPE}"
+# if [[ "${VIRT_TYPE}" != "none" ]]; then
+#   echo "Detected VM guest environment: ${VIRT_TYPE}"
 
-  if dnf -y install spice-vdagent; then
-    if systemctl enable --now spice-vdagentd.service; then
-      complete_section "SPICE guest agent"
-    else
-      warn "SPICE guest agent installed, but its service could not be enabled."
-    fi
-  else
-    warn "SPICE guest agent could not be installed."
-  fi
-else
-  note "Bare-metal installation detected. SPICE guest agent was not required."
-fi
+#   if dnf -y install spice-vdagent; then
+#     if systemctl enable --now spice-vdagentd.service; then
+#       complete_section "SPICE guest agent"
+#     else
+#       warn "SPICE guest agent installed, but its service could not be enabled."
+#     fi
+#   else
+#     warn "SPICE guest agent could not be installed."
+#   fi
+# else
+#   note "Bare-metal installation detected. SPICE guest agent was not required."
+# fi
 
 ############################################################
 # FLATPAK AND FLATHUB
