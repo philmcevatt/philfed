@@ -11,7 +11,7 @@ set -euo pipefail
 ############################################################
 # VERSION
 ############################################################
-PHILFED_VERSION="0.7.2"
+PHILFED_VERSION="0.7.3"
 
 ############################################################
 # TOGGLES
@@ -22,8 +22,9 @@ INSTALL_BRAVE_ORIGIN=true
 # Installs stripped down Brave-Origin browser
 INSTALL_PROTONVPN=true
 # Free version of Proton VPN if you want a VPN
-INSTALL_VIRT=false
-# Virt Manager software for guest and or host.
+INSTALL_VIRT=true
+# Installs host virtualisation tools on bare metal.
+# QEMU/KVM guest tools are installed automatically inside VMs.
 FIX_GAMES_PERMISSIONS=true
 # Gives user ownership permissions for /mnt/games partition / drive
 FIX_QVO_PERMISSIONS=true
@@ -53,7 +54,7 @@ if [[ -z "${TARGET_USER}" || "${TARGET_USER}" == "root" ]]; then
   echo "Could not detect the normal user account."
   echo "Do not run this from a root shell or with su."
   echo "Run it from your normal account with:"
-  echo "  sudo ./philfed.sh"systemctl list-units --all 'libvirtd*' 'virt*d*'
+  echo "  sudo ./philfed.sh"
   exit 1
 fi
 if ! id "${TARGET_USER}" &>/dev/null; then
@@ -138,12 +139,24 @@ skip_section() {
 
 ############################################################
 # ENVIRONMENT
+# Detects virtual machines and displays installation settings.
 ############################################################
+
+IS_VM=false
+
+if VIRT_TYPE="$(systemd-detect-virt --vm)"; then
+  IS_VM=true
+else
+  VIRT_TYPE="none"
+fi
+
 section "Environment"
 echo "PhilFed Version: ${PHILFED_VERSION}"
 echo "Fedora Version: ${FEDORA_VERSION}"
 echo "Target User: ${TARGET_USER}"
 echo "Installation Log: ${LOGFILE}"
+echo "Virtualisation Type: ${VIRT_TYPE}"
+echo "Running Inside VM: ${IS_VM}"
 echo "Install NVIDIA: ${INSTALL_NVIDIA}"
 echo "Install Brave Origin: ${INSTALL_BRAVE_ORIGIN}"
 echo "Install ProtonVPN: ${INSTALL_PROTONVPN}"
@@ -531,75 +544,65 @@ complete_section "Office"
 
 ############################################################
 # VIRTUALISATION
-# Virt-Manager, libvirt, QEMU/KVM, OVMF and TPM support.
-# Only installed when INSTALL_VIRT=true, since this is host-side
-# tooling for running VMs, not guest-side tooling.
+# Installs Fedora's virtualisation comps group, including
+# optional packages, on bare-metal installations.
+#
+# Fedora handles service enablement, socket activation
+# and default network configuration following reboot.
+#
+# Adds the target user to the libvirt group for management
+# without repeated authentication prompts.
 ############################################################
 
-if [[ "${INSTALL_VIRT}" == "true" ]]; then
+if [[ "${INSTALL_VIRT}" == "true" && "${IS_VM}" == "false" ]]; then
   section "Virtualisation stack"
 
-  if dnf -y install \
-    virt-manager \
-    libvirt \
-    libvirt-daemon-config-network \
-    libvirt-daemon-kvm \
-    qemu-kvm \
-    virt-install \
-    virt-viewer \
-    edk2-ovmf \
-    swtpm; then
-
-    VIRTUALISATION_READY=true
-  else
-    VIRTUALISATION_READY=false
-    warn "Virtualisation packages could not be installed completely. Continuing without a confirmed virtualisation stack."
-  fi
-  if [[ "${VIRTUALISATION_READY}" == "true" ]]; then
-    if systemctl enable --now libvirtd; then
-      echo "libvirtd enabled and started."
-    else
-      warn "Virtualisation packages installed, but libvirtd could not be enabled."
-      VIRTUALISATION_READY=false
-    fi
-  fi
-  if [[ "${VIRTUALISATION_READY}" == "true" ]]; then
+  if dnf -y group install virtualization --with-optional; then
     if usermod -aG libvirt "${TARGET_USER}"; then
       echo "${TARGET_USER} added to the libvirt group."
       complete_section "Virtualisation stack"
     else
-      warn "Virtualisation packages installed, but ${TARGET_USER} could not be added to the libvirt group."
+      warn "Virtualisation installed, but ${TARGET_USER} could not be added to the libvirt group."
     fi
+  else
+    warn "Virtualisation group could not be installed completely."
   fi
+elif [[ "${IS_VM}" == "true" ]]; then
+  note "VM guest detected. Host virtualisation stack not required."
+  skip_section "Virtualisation stack"
 else
   skip_section "Virtualisation stack"
 fi
 
 ############################################################
-# VM GUEST DETECTION
-# Installs spice-vdagent only if this install is itself
-# running as a VM guest.
+# VM GUEST TOOLS
+# Automatically installs SPICE and QEMU guest agents
+# inside QEMU/KVM virtual machines.
+#
+# Fedora handles service configuration and activation
+# following reboot.
 ############################################################
 
-# section "VM guest detection"
+if [[ "${IS_VM}" == "true" ]]; then
+  section "VM guest tools"
+  echo "Detected VM guest environment: ${VIRT_TYPE}"
 
-# VIRT_TYPE="$(systemd-detect-virt || true)"
-
-# if [[ "${VIRT_TYPE}" != "none" ]]; then
-#   echo "Detected VM guest environment: ${VIRT_TYPE}"
-
-#   if dnf -y install spice-vdagent; then
-#     if systemctl enable --now spice-vdagentd.service; then
-#       complete_section "SPICE guest agent"
-#     else
-#       warn "SPICE guest agent installed, but its service could not be enabled."
-#     fi
-#   else
-#     warn "SPICE guest agent could not be installed."
-#   fi
-# else
-#   note "Bare-metal installation detected. SPICE guest agent was not required."
-# fi
+  case "${VIRT_TYPE}" in
+    kvm|qemu)
+      if dnf -y install spice-vdagent qemu-guest-agent; then
+        complete_section "VM guest tools"
+      else
+        warn "VM guest tools could not be installed."
+      fi
+      ;;
+    *)
+      note "No guest tools configured for ${VIRT_TYPE}."
+      skip_section "VM guest tools"
+      ;;
+  esac
+else
+  skip_section "VM guest tools"
+fi
 
 ############################################################
 # FLATPAK AND FLATHUB
