@@ -211,6 +211,7 @@ dnf -y upgrade --refresh
 section "KDE Foundation: DEFAULT Groups"
 DEFAULT_GROUPS=(
   base-graphical
+  fonts
   hardware-support
   kde-desktop
   multimedia
@@ -619,14 +620,12 @@ fi
 ############################################################
 section "Flatpak apps"
 flatpak install -y flathub com.github.tchx84.Flatseal || warn "Flatseal Flatpak failed"
-flatpak install -y flathub com.usebottles.bottles || warn "Bottles Flatpak failed"
 flatpak install -y flathub org.mozilla.firefox || warn "Firefox Flatpak failed"
 flatpak install -y flathub one.ablaze.floorp || warn "Floorp Flatpak failed"
 flatpak install -y flathub org.freefilesync.FreeFileSync || warn "FreeFileSync Flatpak failed"
 flatpak install -y flathub com.heroicgameslauncher.hgl || warn "Heroic Flatpak failed"
 flatpak install -y flathub org.kde.kdenlive || warn "Kdenlive Flatpak failed"
 flatpak install -y flathub org.localsend.localsend_app || warn "LocalSend Flatpak failed"
-flatpak install -y flathub md.obsidian.Obsidian || warn "Obsidian Flatpak failed"
 flatpak install -y flathub com.vysp3r.ProtonPlus || warn "ProtonPlus Flatpak failed"
 flatpak install -y flathub dev.vencord.Vesktop || warn "Vesktop Flatpak failed"
 flatpak install -y flathub org.videolan.VLC || warn "VLC Flatpak failed"
