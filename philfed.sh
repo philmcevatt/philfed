@@ -11,7 +11,7 @@ set -euo pipefail
 ############################################################
 # VERSION
 ############################################################
-PHILFED_VERSION="0.7.3"
+PHILFED_VERSION="0.7.4"
 
 ############################################################
 # TOGGLES
@@ -229,6 +229,7 @@ DEFAULT_GROUPS=(
   kde-desktop
   multimedia
   networkmanager-submodules
+  printing
   standard
 )
 KDE_FOUNDATION_DEFAULT_READY=true
@@ -268,15 +269,9 @@ fi
 ############################################################
 section "KDE Foundation: Curated Packages"
 CURATED_PACKAGES=(
-  # from printing
-  cups
-  cups-filters
-  ghostscript
-  nss-mdns
-  gutenprint
-  hplip
   # from kde-apps
   kcalc
+  krdc
   okular
   # from kde-media
   gwenview
@@ -395,7 +390,6 @@ dnf -y install \
   btop \
   nvtop \
   fastfetch \
-  fish \
   btrfs-assistant \
   snapper \
   p7zip \
@@ -505,13 +499,34 @@ complete_section "Content creation"
 
 ############################################################
 # GAMING LAUNCHERS
-# Steam & Lutris, heroic & proton added as flatpaks later.
+# Steam and Lutris from RPM repositories.
+# Faugus installed separately via COPR.
+# Heroic and ProtonPlus installed as Flatpaks later.
 ############################################################
 section "Gaming Launchers"
 dnf -y install \
   steam \
   lutris
 complete_section "Gaming Launchers"
+
+############################################################
+# FAUGUS LAUNCHER
+# Lightweight Windows game launcher using UMU and Proton.
+# Installed natively via the official Faugus COPR repository
+# to avoid Flatpak sandbox and gaming tool integration issues.
+# Repository setup and installation failures are non-fatal.
+############################################################
+section "Faugus Launcher"
+
+if ! dnf -y install 'dnf5-command(copr)'; then
+  warn "DNF COPR support could not be installed. Skipping Faugus Launcher."
+elif ! dnf -y copr enable faugus/faugus-launcher; then
+  warn "Faugus Launcher COPR could not be enabled. Skipping Faugus Launcher."
+elif ! dnf -y install faugus-launcher; then
+  warn "Faugus Launcher could not be installed. Continuing without it."
+else
+  complete_section "Faugus Launcher"
+fi
 
 ############################################################
 # GAMING EXTRAS
@@ -623,6 +638,7 @@ fi
 ############################################################
 section "Flatpak apps"
 flatpak install -y flathub com.github.tchx84.Flatseal || warn "Flatseal Flatpak failed"
+flatpak install -y flathub com.bitwarden.desktop || warn "Bitwarden Flatpak failed"
 flatpak install -y flathub org.mozilla.firefox || warn "Firefox Flatpak failed"
 flatpak install -y flathub one.ablaze.floorp || warn "Floorp Flatpak failed"
 flatpak install -y flathub org.freefilesync.FreeFileSync || warn "FreeFileSync Flatpak failed"
@@ -697,45 +713,44 @@ if [[ "${LOCALSEND_FIREWALL_READY}" == "true" ]]; then
 fi
 
 ############################################################
-# USER SHELL
-# Sets Fish as the default shell for the normal user and
-# creates standard DNF and Flatpak aliases.
+# SHELL ALIASES
+# Creates standard DNF and Flatpak aliases for Bash.
+# Uses Fedora's existing ~/.bashrc.d/ configuration support.
+# Preserves the default .bashrc and user configuration.
 ############################################################
-section "Set Fish as shell for ${TARGET_USER}"
-FISH_READY=true
-if [[ -x /usr/bin/fish ]]; then
-  if chsh -s /usr/bin/fish "${TARGET_USER}"; then
-    complete_section "Fish default shell"
-  else
-    warn "Could not set Fish shell for ${TARGET_USER}"
-    FISH_READY=false
-  fi
-  if [[ "${FISH_READY}" == "true" ]]; then
-    section "Configure Fish aliases"
-    if sudo -u "${TARGET_USER}" fish -c "
-      alias --save dnfi='sudo dnf install'
-      alias --save dnfr='sudo dnf remove'
-      alias --save dnfs='dnf search'
-      function dnfu
-        sudo dnf upgrade --refresh \$argv && flatpak update
-      end
-      funcsave dnfu || exit 1
-      alias --save dnfc='sudo dnf clean all'
-      alias --save dnfl='dnf list --installed'
-      alias --save dnfq='dnf info'
-      alias --save fp='flatpak'
-      alias --save fpi='flatpak install'
-      alias --save fpr='flatpak uninstall'
-      alias --save fps='flatpak search'
-      alias --save fpu='flatpak update'
-    "; then
-      complete_section "Fish aliases"
-    else
-      warn "Could not configure Fish aliases for ${TARGET_USER}"
-    fi
-  fi
+section "Configure Bash aliases"
+
+if sudo -H -u "${TARGET_USER}" /usr/bin/bash <<'BASH_SETUP'
+set -euo pipefail
+
+mkdir -p "${HOME}/.bashrc.d"
+
+cat > "${HOME}/.bashrc.d/philfed.sh" <<'ALIASES'
+# PhilFed DNF aliases
+alias dnfi='sudo dnf install'
+alias dnfr='sudo dnf remove'
+alias dnfs='dnf search'
+alias dnfc='sudo dnf clean all'
+alias dnfl='dnf list --installed'
+alias dnfq='dnf info'
+
+# Update RPM packages and Flatpaks
+dnfu() {
+    sudo dnf upgrade --refresh "$@" && flatpak update
+}
+
+# PhilFed Flatpak aliases
+alias fp='flatpak'
+alias fpi='flatpak install'
+alias fpr='flatpak uninstall'
+alias fps='flatpak search'
+alias fpu='flatpak update'
+ALIASES
+BASH_SETUP
+then
+  complete_section "Bash aliases"
 else
-  warn "Fish is not installed. Skipping shell configuration."
+  warn "Could not configure Bash aliases for ${TARGET_USER}"
 fi
 
 ############################################################
@@ -973,7 +988,7 @@ fi
 
 ############################################################
 # BOOT TWEAKS
-# Disables unnecessary boot waiting
+# Disables unnecessary boot waiting.
 ############################################################
 section "Boot tweaks"
 if systemctl disable NetworkManager-wait-online.service; then
@@ -982,22 +997,6 @@ else
   note "NetworkManager wait-online service was already disabled or could not be changed."
 fi
 complete_section "Boot tweaks"
-
-############################################################
-# AUTOREMOVE PREVIEW
-# Shows packages DNF considers removable.
-# No packages are automatically removed by PhilFed.
-############################################################
-section "Autoremove preview"
-echo "Checking for packages DNF considers removable."
-echo "Nothing will be removed automatically."
-echo
-dnf autoremove --assumeno || true
-echo
-echo "Autoremove preview complete."
-echo "No packages were automatically removed."
-
-complete_section "Autoremove preview"
 
 ############################################################
 # DNF CACHE CLEANUP
@@ -1012,7 +1011,7 @@ fi
 
 ############################################################
 # INSTALLATION SUMMARY
-# Printed to the TTY and written to the end of the Desktop log.
+# Printed to the TTY and written to the Desktop logs.
 ############################################################
 section "Installation summary"
 {
@@ -1023,50 +1022,57 @@ section "Installation summary"
   echo
   echo "Installed:"
 
-if (( ${#COMPLETED_SECTIONS[@]} == 0 )); then
-  echo "  None recorded."
-else
-  for completed_section in "${COMPLETED_SECTIONS[@]}"; do
-    echo "  ✓ ${completed_section}"
-  done
-fi
+  if (( ${#COMPLETED_SECTIONS[@]} == 0 )); then
+    echo "  None recorded."
+  else
+    for completed_section in "${COMPLETED_SECTIONS[@]}"; do
+      echo "  ✓ ${completed_section}"
+    done
+  fi
 
   echo
   echo "Skipped:"
 
-if (( ${#SKIPPED_SECTIONS[@]} == 0 )); then
+  if (( ${#SKIPPED_SECTIONS[@]} == 0 )); then
     echo "  None"
-else
-  for skipped_section in "${SKIPPED_SECTIONS[@]}"; do
-    echo "  – ${skipped_section}"
-  done
-fi
+  else
+    for skipped_section in "${SKIPPED_SECTIONS[@]}"; do
+      echo "  – ${skipped_section}"
+    done
+  fi
 
   echo
   echo "Warnings:"
 
-if (( ${#WARNINGS[@]} == 0 )); then
+  if (( ${#WARNINGS[@]} == 0 )); then
     echo "  None"
-else
-  for warning_message in "${WARNINGS[@]}"; do
+  else
+    for warning_message in "${WARNINGS[@]}"; do
       echo "  • ${warning_message}"
-  done
-fi
+    done
+  fi
 
   echo
   echo "Notes:"
 
-if (( ${#NOTES[@]} == 0 )); then
+  if (( ${#NOTES[@]} == 0 )); then
     echo "  None"
-else
-  for note_message in "${NOTES[@]}"; do
-    echo "  • ${note_message}"
-  done
-fi
+  else
+    for note_message in "${NOTES[@]}"; do
+      echo "  • ${note_message}"
+    done
+  fi
 
   echo
   echo "Installation log:"
   echo "  ${LOGFILE}"
+  echo
+  echo "Optional housekeeping:"
+  echo
+  echo "    sudo dnf autoremove"
+  echo
+  echo "  Review the suggested removals before confirming."
+  echo "  This is optional and not required for normal operation."
   echo
   echo "Reboot when ready:"
   echo
