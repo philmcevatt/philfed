@@ -27,7 +27,7 @@ INSTALL_VIRT=true
 # QEMU/KVM guest tools are installed automatically inside VMs.
 FIX_GAMES_PERMISSIONS=true
 # Gives user ownership permissions for /mnt/games partition / drive
-FIX_QVO_PERMISSIONS=true
+FIX_QVO_PERMISSIONS=false
 # Gives user ownership permissions for /mnt/qvo partition / drive
 LABEL_BTRFS=true
 # Labels btrfs partitions as this isnt always set in Fedora Everything installer
@@ -35,7 +35,7 @@ INSTALL_MAXWELL_FIX=true
 # Adds fix for Audexe Maxwell dongle issues when dual booting Linux and Windows
 INSTALL_OPENRAZER=true
 # Installs and enables Openrazer and Polychromatic for Razer peripherals.
-INSTALL_ASUSCTL=false
+INSTALL_ASUSCTL=true
 # Installs and enables Asusctl and Rog Control Centre for Asus laptops.
 
 ############################################################
